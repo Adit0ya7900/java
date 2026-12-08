@@ -18,37 +18,38 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 
 /**
- * Main application window providing a simple, accessible interface for AES, IDEA, and DES.
+ * Main application window providing a simple, accessible interface for AES, IDEA, and RSA.
  */
 public final class SluiceFrame extends JFrame {
     private final CryptoService cryptoService = new CryptoService();
     private final JLabel statusLabel = new JLabel("Ready. Choose an algorithm, enter a secret key, and click Encrypt or Decrypt.");
     private final JPanel statusBar = new JPanel(new BorderLayout());
+    private KeyPanel keyPanel;
     private boolean largeText = false;
 
     public SluiceFrame() {
-        super("Sluice — AES, IDEA & DES Encryption");
+        super("Sluice — AES, IDEA & RSA Encryption");
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-        setMinimumSize(new Dimension(760, 740));
-        setPreferredSize(new Dimension(820, 780));
+        setMinimumSize(new Dimension(760, 760));
+        setPreferredSize(new Dimension(820, 800));
 
         JPanel root = new JPanel(new BorderLayout(0, 12));
         root.setBackground(Theme.BG_WINDOW);
         root.setBorder(BorderFactory.createEmptyBorder(16, 18, 14, 18));
 
         AlgorithmSwitcherPanel algorithmSwitcher = new AlgorithmSwitcherPanel(this::onAlgorithmSwitched);
-        KeyPanel keyPanel = new KeyPanel(this::setStatus);
+        keyPanel = new KeyPanel(this::setStatus);
 
         TextCryptoPanel textPanel = new TextCryptoPanel(
                 cryptoService,
                 algorithmSwitcher::getSelectedAlgorithm,
-                keyPanel::getPassphrase,
+                keyPanel::getKeyMaterial,
                 this::setStatus
         );
         FileCryptoPanel filePanel = new FileCryptoPanel(
                 cryptoService,
                 algorithmSwitcher::getSelectedAlgorithm,
-                keyPanel::getPassphrase,
+                keyPanel::getKeyMaterial,
                 this::setStatus
         );
 
@@ -91,7 +92,7 @@ public final class SluiceFrame extends JFrame {
         title.putClientProperty("fontRole", "title");
         title.setForeground(Theme.TEXT_PRIMARY);
 
-        JLabel subtitle = new JLabel("Easy, one-click encryption & decryption with AES, IDEA, and DES");
+        JLabel subtitle = new JLabel("Easy, one-click encryption & decryption with AES, IDEA, and RSA");
         subtitle.putClientProperty("fontRole", "subtext");
         subtitle.setForeground(Theme.TEXT_SECONDARY);
 
@@ -114,7 +115,7 @@ public final class SluiceFrame extends JFrame {
         });
 
         JButton guideBtn = Theme.createOutlineButton("Compare Algorithms");
-        guideBtn.setToolTipText("See a simple comparison of AES, IDEA, and DES");
+        guideBtn.setToolTipText("See a simple comparison of AES, IDEA, and RSA");
         guideBtn.addActionListener(e -> new AlgorithmGuideDialog(this, largeText).setVisible(true));
 
         rightControls.add(largeTextToggle);
@@ -138,7 +139,11 @@ public final class SluiceFrame extends JFrame {
     }
 
     private void onAlgorithmSwitched(CryptoAlgorithm alg) {
-        setStatus("Switched to " + alg.getShortName() + " (" + alg.getBadge() + ").", false);
+        if (keyPanel != null) {
+            keyPanel.setAlgorithm(alg);
+        }
+        String extra = alg.isAsymmetric() ? " Enter or generate an RSA key pair." : "";
+        setStatus("Switched to " + alg.getShortName() + " (" + alg.getBadge() + ")." + extra, false);
     }
 
     private void setStatus(String message, boolean error) {

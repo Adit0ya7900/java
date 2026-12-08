@@ -1,7 +1,7 @@
 package com.sluice.crypto;
 
 /**
- * Supported symmetric encryption algorithms with user-friendly metadata.
+ * Supported encryption algorithms with user-friendly metadata.
  */
 public enum CryptoAlgorithm {
     AES(
@@ -11,7 +11,8 @@ public enum CryptoAlgorithm {
             "Recommended · 256-bit key",
             "Fast, modern global standard used to secure banking, messaging, and files.",
             256,
-            16
+            16,
+            false
     ),
     IDEA(
             (byte) 0x02,
@@ -20,16 +21,18 @@ public enum CryptoAlgorithm {
             "Classic · 128-bit key",
             "Well-known 64-bit block cipher originally used in early PGP email security.",
             128,
-            8
+            8,
+            false
     ),
-    DES(
-            (byte) 0x03,
-            "DES",
-            "DES — Data Encryption Standard",
-            "Legacy · 56-bit key",
-            "Historic 1970s cipher kept for learning and compatibility; prefer AES for sensitive data.",
-            56,
-            8
+    RSA(
+            (byte) 0x04,
+            "RSA",
+            "RSA — Rivest–Shamir–Adleman",
+            "Asymmetric · 2048-bit key",
+            "Public-key standard: encrypt with a Public Key, decrypt only with the matching Private Key.",
+            2048,
+            0,
+            true
     );
 
     private final byte id;
@@ -39,6 +42,7 @@ public enum CryptoAlgorithm {
     private final String description;
     private final int keyBits;
     private final int blockBytes;
+    private final boolean asymmetric;
 
     CryptoAlgorithm(
             byte id,
@@ -47,7 +51,8 @@ public enum CryptoAlgorithm {
             String badge,
             String description,
             int keyBits,
-            int blockBytes
+            int blockBytes,
+            boolean asymmetric
     ) {
         this.id = id;
         this.shortName = shortName;
@@ -56,6 +61,7 @@ public enum CryptoAlgorithm {
         this.description = description;
         this.keyBits = keyBits;
         this.blockBytes = blockBytes;
+        this.asymmetric = asymmetric;
     }
 
     public byte getId() {
@@ -84,6 +90,24 @@ public enum CryptoAlgorithm {
 
     public int getBlockBytes() {
         return blockBytes;
+    }
+
+    public boolean isAsymmetric() {
+        return asymmetric;
+    }
+
+    public String getSpecSummary() {
+        if (asymmetric) {
+            return keyBits + "-bit key pair · Public & Private keys";
+        }
+        return keyBits + "-bit key · " + (blockBytes * 8) + "-bit block";
+    }
+
+    public String getModeSummary() {
+        if (asymmetric) {
+            return "Hybrid RSA-OAEP (SHA-256) + AES-256-GCM";
+        }
+        return "CBC with PKCS#5 padding";
     }
 
     public static CryptoAlgorithm fromId(byte id) {

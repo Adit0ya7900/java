@@ -20,6 +20,7 @@ import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
 import java.util.Arrays;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -27,11 +28,11 @@ import java.util.function.Supplier;
  */
 public final class TextCryptoPanel extends JPanel {
     private static final String SAMPLE_TEXT =
-            "Hello! This secret message can be encrypted with AES, IDEA, or DES in one click.";
+            "Hello! This secret message can be encrypted with AES, IDEA, or RSA in one click.";
 
     private final CryptoService cryptoService;
     private final Supplier<CryptoAlgorithm> algorithmSupplier;
-    private final Supplier<char[]> passphraseSupplier;
+    private final Function<Boolean, char[]> keySupplier;
     private final BiConsumer<String, Boolean> statusReporter;
 
     private final JTextArea inputArea = new JTextArea(5, 40);
@@ -42,12 +43,12 @@ public final class TextCryptoPanel extends JPanel {
     public TextCryptoPanel(
             CryptoService cryptoService,
             Supplier<CryptoAlgorithm> algorithmSupplier,
-            Supplier<char[]> passphraseSupplier,
+            Function<Boolean, char[]> keySupplier,
             BiConsumer<String, Boolean> statusReporter
     ) {
         this.cryptoService = cryptoService;
         this.algorithmSupplier = algorithmSupplier;
-        this.passphraseSupplier = passphraseSupplier;
+        this.keySupplier = keySupplier;
         this.statusReporter = statusReporter;
 
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
@@ -162,7 +163,7 @@ public final class TextCryptoPanel extends JPanel {
     private void runTextCrypto(boolean encrypt) {
         CryptoAlgorithm alg = algorithmSupplier.get();
         String input = inputArea.getText();
-        char[] passphrase = passphraseSupplier.get();
+        char[] passphrase = keySupplier.apply(encrypt);
 
         setBusy(true);
         statusReporter.accept((encrypt ? "Encrypting" : "Decrypting") + " with " + alg.getShortName() + "...", false);

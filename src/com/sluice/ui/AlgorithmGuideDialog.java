@@ -15,11 +15,11 @@ import java.awt.Color;
 import java.awt.FlowLayout;
 
 /**
- * Plain-English guide comparing AES, IDEA, and DES for beginners.
+ * Plain-English guide comparing AES, IDEA, and RSA for beginners.
  */
 public final class AlgorithmGuideDialog extends JDialog {
     public AlgorithmGuideDialog(JFrame owner, boolean largeText) {
-        super(owner, "About AES, IDEA & DES", true);
+        super(owner, "About AES, IDEA & RSA", true);
         setLayout(new BorderLayout(0, 12));
         getContentPane().setBackground(Theme.BG_WINDOW);
 
@@ -30,8 +30,8 @@ public final class AlgorithmGuideDialog extends JDialog {
 
         JLabel intro = new JLabel(
                 "<html><b>Which algorithm should I pick?</b><br>"
-                        + "All three work the exact same way here — just make sure you use the "
-                        + "<b>same algorithm</b> and <b>same secret key</b> when decrypting.</html>");
+                        + "<b>AES</b> and <b>IDEA</b> use one shared secret passphrase for both encrypting and decrypting. "
+                        + "<b>RSA</b> uses a pair of keys: anyone can encrypt with your Public Key, and only your Private Key can decrypt.</html>");
         intro.setForeground(Theme.TEXT_PRIMARY);
         intro.setAlignmentX(LEFT_ALIGNMENT);
         content.add(intro);
@@ -48,9 +48,8 @@ public final class AlgorithmGuideDialog extends JDialog {
 
             JLabel details = new JLabel(
                     "<html>" + alg.getDescription() + "<br>"
-                            + "<span style='color:#475569'>Key size: " + alg.getKeyBits()
-                            + " bits · Block size: " + (alg.getBlockBytes() * 8)
-                            + " bits · Mode: CBC with PKCS#5 padding</span></html>");
+                            + "<span style='color:#475569'>" + alg.getSpecSummary()
+                            + " · Mode: " + alg.getModeSummary() + "</span></html>");
             details.setForeground(Theme.TEXT_PRIMARY);
 
             card.add(title, BorderLayout.NORTH);

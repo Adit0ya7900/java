@@ -24,7 +24,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * One-click algorithm selector card allowing instant switching between AES, IDEA, and DES.
+ * One-click algorithm selector card allowing instant switching between AES, IDEA, and RSA.
  */
 public final class AlgorithmSwitcherPanel extends JPanel {
     private final Map<CryptoAlgorithm, JToggleButton> buttons = new EnumMap<>(CryptoAlgorithm.class);
@@ -140,7 +140,7 @@ public final class AlgorithmSwitcherPanel extends JPanel {
             target.setSelected(true);
         }
         algTitleLabel.setText(alg.getFullName());
-        algBadgeLabel.setText(alg.getKeyBits() + "-bit key · " + (alg.getBlockBytes() * 8) + "-bit block");
+        algBadgeLabel.setText(alg.getSpecSummary());
         algDescLabel.setText(alg.getDescription());
         repaint();
         if (notify && onAlgorithmChanged != null) {

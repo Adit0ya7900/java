@@ -22,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -30,7 +31,7 @@ import java.util.function.Supplier;
 public final class FileCryptoPanel extends JPanel {
     private final CryptoService cryptoService;
     private final Supplier<CryptoAlgorithm> algorithmSupplier;
-    private final Supplier<char[]> passphraseSupplier;
+    private final Function<Boolean, char[]> keySupplier;
     private final BiConsumer<String, Boolean> statusReporter;
 
     private final JTextField inputPathField = new JTextField();
@@ -41,12 +42,12 @@ public final class FileCryptoPanel extends JPanel {
     public FileCryptoPanel(
             CryptoService cryptoService,
             Supplier<CryptoAlgorithm> algorithmSupplier,
-            Supplier<char[]> passphraseSupplier,
+            Function<Boolean, char[]> keySupplier,
             BiConsumer<String, Boolean> statusReporter
     ) {
         this.cryptoService = cryptoService;
         this.algorithmSupplier = algorithmSupplier;
-        this.passphraseSupplier = passphraseSupplier;
+        this.keySupplier = keySupplier;
         this.statusReporter = statusReporter;
 
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
@@ -197,7 +198,7 @@ public final class FileCryptoPanel extends JPanel {
         }
 
         CryptoAlgorithm alg = algorithmSupplier.get();
-        char[] passphrase = passphraseSupplier.get();
+        char[] passphrase = keySupplier.apply(encrypt);
         setBusy(true);
         statusReporter.accept(
                 (encrypt ? "Encrypting" : "Decrypting") + " file with " + alg.getShortName() + "...",

@@ -3,24 +3,29 @@ package com.sluice.crypto;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyPair;
 import java.security.SecureRandom;
 import java.util.Arrays;
 
 /**
- * Self-contained verification suite for IDEA test vectors, AES/IDEA/DES round-trips,
- * file streaming, and error handling.
+ * Self-contained verification suite for IDEA test vectors, AES/IDEA/RSA round-trips,
+ * file streaming, RSA key parsing, and error handling.
  */
 public final class CryptoTestSuite {
     private static int passed = 0;
 
     public static void main(String[] args) throws Exception {
+        KeyPair rsaPair = RsaKeys.generateKeyPair();
+
         testIdeaOfficialVectors();
         testIdeaZeroAllCases();
-        testTextRoundTripsAllAlgorithms();
-        testByteBoundariesAllAlgorithms();
-        testLargeStreamingRoundTrip();
-        testFileEncryptionAndAtomicFailure();
-        testWrongKeyAndAlgorithmMismatch();
+        testTextRoundTripsAllAlgorithms(rsaPair);
+        testByteBoundariesAllAlgorithms(rsaPair);
+        testLargeStreamingRoundTrip(rsaPair);
+        testFileEncryptionAndAtomicFailure(rsaPair);
+        testWrongKeyAndAlgorithmMismatch(rsaPair);
+        testRsaSpecificBehavior(rsaPair);
+        testDesRemoved();
         testReadableKeyGeneration();
 
         System.out.println("ALL " + passed + " TESTS PASSED.");
@@ -93,7 +98,7 @@ public final class CryptoTestSuite {
         passed++;
     }
 
-    private static void testTextRoundTripsAllAlgorithms() throws Exception {
+    private static void testTextRoundTripsAllAlgorithms(KeyPair rsaPair) throws Exception {
         CryptoService service = new CryptoService();
         String[] samples = {
                 "a",
@@ -102,53 +107,72 @@ public final class CryptoTestSuite {
                 "1234567890123456",
                 "Unicode test: नमस्ते · café · 🔐🚀"
         };
-        char[] key = "my-secret-passphrase!".toCharArray();
+        char[] symmetricKey = "my-secret-passphrase!".toCharArray();
+        char[] rsaPub = RsaKeys.encodePublicKey(rsaPair.getPublic()).toCharArray();
+        char[] rsaPriv = RsaKeys.encodePrivateKey(rsaPair.getPrivate()).toCharArray();
 
         for (CryptoAlgorithm alg : CryptoAlgorithm.values()) {
+            char[] encKey = alg.isAsymmetric() ? rsaPub : symmetricKey;
+            char[] decKey = alg.isAsymmetric() ? rsaPriv : symmetricKey;
             for (String sample : samples) {
-                String encrypted = service.encryptText(alg, sample, key);
+                String encrypted = service.encryptText(alg, sample, encKey);
                 assertTrue(!encrypted.equals(sample), alg + " ciphertext must differ from plaintext");
-                String decrypted = service.decryptText(alg, encrypted, key);
+                String decrypted = service.decryptText(alg, encrypted, decKey);
                 assertEquals(sample, decrypted, alg + " text round-trip");
             }
         }
         passed++;
     }
 
-    private static void testByteBoundariesAllAlgorithms() throws Exception {
+    private static void testByteBoundariesAllAlgorithms(KeyPair rsaPair) throws Exception {
         CryptoService service = new CryptoService();
-        int[] lengths = {0, 1, 7, 8, 9, 15, 16, 17, 31, 32, 1023};
-        char[] key = "boundary-key".toCharArray();
+        int[] lengths = {0, 1, 7, 8, 9, 15, 16, 17, 31, 32, 1023, 65_535, 65_536, 65_537};
+        char[] symmetricKey = "boundary-key".toCharArray();
+        char[] rsaPub = RsaKeys.encodePublicKey(rsaPair.getPublic()).toCharArray();
+        char[] rsaPriv = RsaKeys.encodePrivateKey(rsaPair.getPrivate()).toCharArray();
         SecureRandom rng = new SecureRandom(new byte[]{7});
 
         for (CryptoAlgorithm alg : CryptoAlgorithm.values()) {
+            char[] encKey = alg.isAsymmetric() ? rsaPub : symmetricKey;
+            char[] decKey = alg.isAsymmetric() ? rsaPriv : symmetricKey;
             for (int len : lengths) {
                 byte[] input = new byte[len];
                 rng.nextBytes(input);
-                byte[] encrypted = service.encryptBytes(alg, input, key);
-                byte[] decrypted = service.decryptBytes(alg, encrypted, key);
+                byte[] encrypted = service.encryptBytes(alg, input, encKey);
+                byte[] decrypted = service.decryptBytes(alg, encrypted, decKey);
                 assertBytesEquals(input, decrypted, alg + " bytes len=" + len);
             }
         }
         passed++;
     }
 
-    private static void testLargeStreamingRoundTrip() throws Exception {
+    private static void testLargeStreamingRoundTrip(KeyPair rsaPair) throws Exception {
         CryptoService service = new CryptoService();
         byte[] large = new byte[150_000]; // Spans multiple 64KB buffers
         new SecureRandom(new byte[]{99}).nextBytes(large);
-        char[] key = "stream-key-123".toCharArray();
+        char[] symmetricKey = "stream-key-123".toCharArray();
+        char[] rsaPub = RsaKeys.encodePublicKey(rsaPair.getPublic()).toCharArray();
+        char[] rsaPriv = RsaKeys.encodePrivateKey(rsaPair.getPrivate()).toCharArray();
 
         for (CryptoAlgorithm alg : CryptoAlgorithm.values()) {
-            byte[] encrypted = service.encryptBytes(alg, large, key);
-            byte[] decrypted = service.decryptBytes(alg, encrypted, key);
+            char[] encKey = alg.isAsymmetric() ? rsaPub : symmetricKey;
+            char[] decKey = alg.isAsymmetric() ? rsaPriv : symmetricKey;
+            byte[] encrypted = service.encryptBytes(alg, large, encKey);
+            byte[] decrypted = service.decryptBytes(alg, encrypted, decKey);
             assertBytesEquals(large, decrypted, alg + " large stream round-trip");
         }
         passed++;
     }
 
-    private static void testFileEncryptionAndAtomicFailure() throws Exception {
+    private static void testFileEncryptionAndAtomicFailure(KeyPair rsaPair) throws Exception {
         CryptoService service = new CryptoService();
+        KeyPair wrongRsaPair = RsaKeys.generateKeyPair();
+        char[] symmetricKey = "file-key".toCharArray();
+        char[] wrongSymmetricKey = "wrong-key".toCharArray();
+        char[] rsaPub = RsaKeys.encodePublicKey(rsaPair.getPublic()).toCharArray();
+        char[] rsaPriv = RsaKeys.encodePrivateKey(rsaPair.getPrivate()).toCharArray();
+        char[] wrongRsaPriv = RsaKeys.encodePrivateKey(wrongRsaPair.getPrivate()).toCharArray();
+
         Path dir = Files.createTempDirectory("sluice-test");
         try {
             Path src = dir.resolve("notes.txt");
@@ -158,17 +182,19 @@ public final class CryptoTestSuite {
             for (CryptoAlgorithm alg : CryptoAlgorithm.values()) {
                 Path enc = dir.resolve("notes." + alg.getShortName() + ".enc");
                 Path dec = dir.resolve("notes." + alg.getShortName() + ".dec");
-                char[] key = "file-key".toCharArray();
+                char[] encKey = alg.isAsymmetric() ? rsaPub : symmetricKey;
+                char[] decKey = alg.isAsymmetric() ? rsaPriv : symmetricKey;
+                char[] wrongDecKey = alg.isAsymmetric() ? wrongRsaPriv : wrongSymmetricKey;
 
-                service.encryptFile(alg, src, enc, key);
+                service.encryptFile(alg, src, enc, encKey);
                 assertTrue(Files.exists(enc), "Encrypted file created for " + alg);
 
-                service.decryptFile(alg, enc, dec, key);
+                service.decryptFile(alg, enc, dec, decKey);
                 assertBytesEquals(original, Files.readAllBytes(dec), "File round-trip for " + alg);
 
                 Path badOut = dir.resolve("should-not-exist." + alg.getShortName());
                 assertThrows(CryptoException.class,
-                        () -> service.decryptFile(alg, enc, badOut, "wrong-key".toCharArray()),
+                        () -> service.decryptFile(alg, enc, badOut, wrongDecKey),
                         "Wrong key must fail for " + alg);
                 assertTrue(!Files.exists(badOut), "Failed decryption must not leave partial output");
             }
@@ -185,16 +211,26 @@ public final class CryptoTestSuite {
         passed++;
     }
 
-    private static void testWrongKeyAndAlgorithmMismatch() throws Exception {
+    private static void testWrongKeyAndAlgorithmMismatch(KeyPair rsaPair) throws Exception {
         CryptoService service = new CryptoService();
         String encryptedWithAes = service.encryptText(
                 CryptoAlgorithm.AES, "Secret payload", "good-key".toCharArray());
+        char[] rsaPub = RsaKeys.encodePublicKey(rsaPair.getPublic()).toCharArray();
+        char[] rsaPriv = RsaKeys.encodePrivateKey(rsaPair.getPrivate()).toCharArray();
+        String encryptedWithRsa = service.encryptText(
+                CryptoAlgorithm.RSA, "Secret RSA payload", rsaPub);
 
         CryptoException mismatch = assertThrows(CryptoException.class,
-                () -> service.decryptText(CryptoAlgorithm.DES, encryptedWithAes, "good-key".toCharArray()),
-                "Decrypting AES with DES must fail clearly");
-        assertTrue(mismatch.getMessage().contains("AES") && mismatch.getMessage().contains("DES"),
+                () -> service.decryptText(CryptoAlgorithm.RSA, encryptedWithAes, rsaPriv),
+                "Decrypting AES with RSA must fail clearly");
+        assertTrue(mismatch.getMessage().contains("AES") && mismatch.getMessage().contains("RSA"),
                 "Mismatch error should name both algorithms: " + mismatch.getMessage());
+
+        CryptoException reverseMismatch = assertThrows(CryptoException.class,
+                () -> service.decryptText(CryptoAlgorithm.AES, encryptedWithRsa, "good-key".toCharArray()),
+                "Decrypting RSA with AES must fail clearly");
+        assertTrue(reverseMismatch.getMessage().contains("RSA") && reverseMismatch.getMessage().contains("AES"),
+                "Reverse mismatch error should name both algorithms: " + reverseMismatch.getMessage());
 
         assertThrows(CryptoException.class,
                 () -> service.decryptText(CryptoAlgorithm.AES, encryptedWithAes, "bad-key".toCharArray()),
@@ -207,6 +243,54 @@ public final class CryptoTestSuite {
         assertThrows(CryptoException.class,
                 () -> service.decryptText(CryptoAlgorithm.IDEA, "not-base64!!!", "key".toCharArray()),
                 "Invalid Base64 must fail");
+        passed++;
+    }
+
+    private static void testRsaSpecificBehavior(KeyPair rsaPair) throws Exception {
+        CryptoService service = new CryptoService();
+        String secret = "RSA hybrid encryption test with UTF-8: π ≈ 3.14159";
+
+        // Typed PublicKey / PrivateKey overloads
+        String cipher = service.encryptText(secret, rsaPair.getPublic());
+        assertEquals(secret, service.decryptText(cipher, rsaPair.getPrivate()), "Typed RSA text round-trip");
+
+        // PEM-wrapped public & private keys with newlines
+        String pubBase64 = RsaKeys.encodePublicKey(rsaPair.getPublic());
+        String privBase64 = RsaKeys.encodePrivateKey(rsaPair.getPrivate());
+        String pubPem = "-----BEGIN PUBLIC KEY-----\n"
+                + pubBase64.replaceAll("(.{64})", "$1\n")
+                + "\n-----END PUBLIC KEY-----";
+        String privPem = "-----BEGIN PRIVATE KEY-----\n"
+                + privBase64.replaceAll("(.{64})", "$1\n")
+                + "\n-----END PRIVATE KEY-----";
+
+        String pemCipher = service.encryptText(CryptoAlgorithm.RSA, secret, pubPem.toCharArray());
+        assertEquals(secret, service.decryptText(CryptoAlgorithm.RSA, pemCipher, privPem.toCharArray()),
+                "PEM key round-trip");
+
+        // Swapped keys should fail with clear guidance
+        assertThrows(CryptoException.class,
+                () -> service.encryptText(CryptoAlgorithm.RSA, secret, privPem.toCharArray()),
+                "Encrypting with Private Key PEM must fail");
+        assertThrows(CryptoException.class,
+                () -> service.decryptText(CryptoAlgorithm.RSA, pemCipher, pubPem.toCharArray()),
+                "Decrypting with Public Key PEM must fail");
+
+        // Tampering with RSA payload must fail GCM tag verification
+        byte[] raw = java.util.Base64.getDecoder().decode(pemCipher);
+        raw[raw.length - 5] ^= 0x01;
+        assertThrows(CryptoException.class,
+                () -> service.decryptBytes(raw, rsaPair.getPrivate()),
+                "Tampered RSA ciphertext must fail authentication");
+        passed++;
+    }
+
+    private static void testDesRemoved() {
+        assertEquals(3, CryptoAlgorithm.values().length, "Exactly 3 algorithms supported");
+        assertTrue(CryptoAlgorithm.fromId((byte) 0x03) == null, "Legacy DES ID 0x03 must not resolve");
+        for (CryptoAlgorithm alg : CryptoAlgorithm.values()) {
+            assertTrue(!"DES".equals(alg.getShortName()), "DES must be removed");
+        }
         passed++;
     }
 

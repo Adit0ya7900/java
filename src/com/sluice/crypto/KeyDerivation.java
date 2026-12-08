@@ -31,9 +31,7 @@ public final class KeyDerivation {
         if (passphrase == null || passphrase.length == 0) {
             throw new CryptoException("Please enter a secret key or passphrase first.");
         }
-        // DES JCE SecretKey expects an 8-byte (64-bit) key where 56 bits are effective.
-        int effectiveBits = (keyBits == 56) ? 64 : keyBits;
-        PBEKeySpec spec = new PBEKeySpec(passphrase, salt, ITERATIONS, effectiveBits);
+        PBEKeySpec spec = new PBEKeySpec(passphrase, salt, ITERATIONS, keyBits);
         try {
             SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
             return factory.generateSecret(spec).getEncoded();

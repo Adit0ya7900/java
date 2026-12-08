@@ -21,22 +21,24 @@ public final class GuiSmokeTest {
             if (observed[0] != CryptoAlgorithm.IDEA || switcher.getSelectedAlgorithm() != CryptoAlgorithm.IDEA) {
                 throw new AssertionError("One-click switch to IDEA failed");
             }
-            switcher.selectAlgorithm(CryptoAlgorithm.DES, true);
-            if (observed[0] != CryptoAlgorithm.DES || switcher.getSelectedAlgorithm() != CryptoAlgorithm.DES) {
-                throw new AssertionError("One-click switch to DES failed");
+            switcher.selectAlgorithm(CryptoAlgorithm.RSA, true);
+            if (observed[0] != CryptoAlgorithm.RSA || switcher.getSelectedAlgorithm() != CryptoAlgorithm.RSA) {
+                throw new AssertionError("One-click switch to RSA failed");
             }
 
             KeyPanel keyPanel = new KeyPanel((msg, err) -> {});
+            keyPanel.setAlgorithm(CryptoAlgorithm.RSA);
+            keyPanel.setAlgorithm(CryptoAlgorithm.AES);
             TextCryptoPanel textPanel = new TextCryptoPanel(
                     new CryptoService(),
                     switcher::getSelectedAlgorithm,
-                    keyPanel::getPassphrase,
+                    keyPanel::getKeyMaterial,
                     (msg, err) -> {}
             );
             FileCryptoPanel filePanel = new FileCryptoPanel(
                     new CryptoService(),
                     switcher::getSelectedAlgorithm,
-                    keyPanel::getPassphrase,
+                    keyPanel::getKeyMaterial,
                     (msg, err) -> {}
             );
             Theme.scaleFonts(switcher, true);
